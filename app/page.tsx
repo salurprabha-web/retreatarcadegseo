@@ -5,6 +5,7 @@ import { ServicesOverview } from '@/components/sections/services-overview';
 import { Testimonials } from '@/components/sections/testimonials';
 import { CallToAction } from '@/components/sections/cta';
 import { PlannerPromo } from '@/components/sections/planner-promo';
+import { HomeGuide } from '@/components/sections/home-guide';
 import { supabase } from '@/lib/supabase';
 
 // ✅ THIS IS THE FIX — forces Next.js to render fresh on every request
@@ -56,6 +57,7 @@ export default async function Home() {
       <Hero settings={heroSettings} />
       <FeaturedEvents />
       <ServicesOverview />
+      <HomeGuide />
       <PlannerPromo />
       <Testimonials />
       <CallToAction />
