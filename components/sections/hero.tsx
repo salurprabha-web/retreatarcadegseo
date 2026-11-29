@@ -60,7 +60,7 @@ export function Hero({ settings }: { settings: HomepageSettings | null }) {
           </ZoneChip>
 
           <h1 className="text-shadow-soft mb-4 text-sm font-semibold uppercase tracking-[0.18em] text-orange-200 sm:text-base">
-            Game, Photo Booth &amp; VR Rentals for Events in Hyderabad &amp; Vizag
+            Game, Photo Booth &amp; VR Rentals for Events in Hyderabad, Vizag &amp; Across India
           </h1>
           <p
             className={`text-shadow-soft mb-6 font-bold leading-[1.04] text-white ${
