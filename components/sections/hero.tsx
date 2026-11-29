@@ -59,7 +59,10 @@ export function Hero({ settings }: { settings: HomepageSettings | null }) {
             <Star className="h-3 w-3 fill-yellow-400 text-yellow-400" /> Premium Event Entertainment
           </ZoneChip>
 
-          <h1
+          <h1 className="text-shadow-soft mb-4 text-sm font-semibold uppercase tracking-[0.18em] text-orange-200 sm:text-base">
+            Game, Photo Booth &amp; VR Rentals for Events in Hyderabad, Vizag &amp; Across India
+          </h1>
+          <p
             className={`text-shadow-soft mb-6 font-bold leading-[1.04] text-white ${
               (s.hero_title || '').length > 42
                 ? 'text-4xl sm:text-5xl lg:text-6xl'
@@ -68,7 +71,7 @@ export function Hero({ settings }: { settings: HomepageSettings | null }) {
           >
             {s.hero_title?.split('\n')[0] || 'Make Your Event'}{' '}
             <span className="neon-text">{s.hero_title?.split('\n')[1] || 'Unforgettable'}</span>
-          </h1>
+          </p>
 
           <p className="text-shadow-soft mb-9 max-w-xl text-lg font-light leading-relaxed text-white/90 md:text-xl">
             {s.hero_subtitle ||

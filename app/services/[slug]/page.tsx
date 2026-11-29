@@ -1,3 +1,4 @@
+import { promoteBoldHeadings } from '@/lib/html-outline';
 import { FitImage } from '@/components/fit-image';
 import { ParallaxHero } from '@/components/three/parallax-hero';
 import { TiltCard } from '@/components/three/tilt-card';
@@ -254,7 +255,7 @@ export default async function ServiceDetailPage({ params }: { params: { slug: st
       <section className="max-w-7xl mx-auto px-6 py-20">
         <div
           className="glass rounded-[2rem] p-8 md:p-14 text-white/90 leading-relaxed text-lg [&_h2]:text-3xl [&_h2]:font-semibold [&_h2]:mt-10 [&_h2]:mb-4 [&_p]:mb-4 [&_ul]:list-disc [&_ul]:pl-6"
-          dangerouslySetInnerHTML={{ __html: service.description }}
+          dangerouslySetInnerHTML={{ __html: promoteBoldHeadings(service.description) }}
         />
       </section>
 
