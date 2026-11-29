@@ -16,7 +16,7 @@ const SYSTEM = `You prepare the factual profile of an Indian city for an event e
 Rules
 - areas: 10 to 14 REAL neighbourhoods, localities or business districts of that city where corporate events, weddings, college fests and parties commonly happen. Only names you are confident exist in that city.
 - venues: 5 short VENUE TYPES (for example "Hotels, banquet halls and convention centres"), not specific business names.
-- nearby: 3 to 5 real towns or suburbs close to the city. Leave empty if unsure.
+- nearby: 4 to 8 real smaller towns within about 60 km of the city where people hold weddings, college events and parties (they are listed as areas the company also covers). Leave empty if unsure.
 - alias: the short nickname people commonly search instead of the full city name (for example "Vizag" for Visakhapatnam, "Bengaluru" for Bangalore). Empty string if there is none.
 - lat, lng: approximate centre of the city in decimal degrees.
 - notes: one or two short, general sentences about the event season or popular event types in that city ONLY if you are confident (for example the main wedding season). Otherwise an empty string. Never invent facts about the company, events, venues' names, prices or statistics.
@@ -83,7 +83,7 @@ export async function fillCityProfile(db: SupabaseClient, row: any, opts: { useA
 
   const areas = cleanList(g.areas, 14);
   const venues = cleanList(g.venues, 6, 90);
-  const nearby = cleanList(g.nearby, 5);
+  const nearby = cleanList(g.nearby, 8);
   if (need.alias && g.alias && g.alias.trim().toLowerCase() !== String(row.city).toLowerCase() && g.alias.length < 30) { patch.alias = g.alias.trim(); filled.push('nickname'); }
   if (need.areas && areas.length >= 4) { patch.areas = areas; filled.push('areas'); }
   if (need.venues && venues.length >= 3) { patch.venues = venues; filled.push('venues'); }

@@ -114,6 +114,8 @@ export async function buildPlan(db: SupabaseClient, opts: { cityId?: string; inc
           items.push({ kind: 'service_city', mode: 'upgrade', service_id: s.id, location_id: city.id, label: `${s.title} in ${city.city} (upgrade)` });
         }
       }
+      // a Light city gets its city page and service pages only (no product-in-city pages)
+      if (city.page_mode === 'light') continue;
       for (const pid of ids) {
         const k = `${s.id}|${city.id}|${pid}`;
         if (plpKey.has(k)) continue;

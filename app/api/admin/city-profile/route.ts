@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import { adminDb, requireAdmin } from '@/lib/page-generator';
 import { fillAllCityProfiles, fillCityProfile } from '@/lib/city-profile';
+import { checkCityDemand } from '@/lib/city-demand';
 
 export const runtime = 'nodejs';
 export const maxDuration = 60;
@@ -34,6 +35,15 @@ export async function POST(req: Request) {
     }
     if (b.action === 'autofill_all') return NextResponse.json({ results: await fillAllCityProfiles(db) });
 
+    if (b.action === 'demand') return NextResponse.json(await checkCityDemand(String(b.city || ''), b.alias));
+
+    if (b.action === 'set_mode') {
+      const mode = b.mode === 'light' ? 'light' : 'full';
+      const { error } = await db.from('locations').update({ page_mode: mode }).eq('id', b.id);
+      if (error) return NextResponse.json({ error: /page_mode/.test(error.message) ? 'Run AUTO_PAGES_STEP11.sql in Supabase first.' : error.message }, { status: 400 });
+      return NextResponse.json({ success: true, mode });
+    }
+
     if (!b.city?.trim()) return NextResponse.json({ error: 'City name is required' }, { status: 400 });
     const row: any = {
       city: b.city.trim(),
@@ -47,15 +57,23 @@ export async function POST(req: Request) {
       geo_lng: b.geo_lng === '' || b.geo_lng == null ? null : Number(b.geo_lng),
       is_active: !!b.is_active,
     };
+    if (b.page_mode === 'light' || b.page_mode === 'full') row.page_mode = b.page_mode;
     let id: string = b.id;
-    if (b.id) {
-      const { error } = await db.from('locations').update(row).eq('id', b.id);
-      if (error) throw error;
-    } else {
-      const ins = await db.from('locations').insert({ ...row, slug: slugify(b.slug || b.city) }).select('id').single();
-      if (ins.error) throw ins.error;
-      id = (ins.data as any).id;
+    let modeNote = '';
+    const save = async (r: any) => {
+      if (b.id) { const { error } = await db.from('locations').update(r).eq('id', b.id); return error; }
+      const ins = await db.from('locations').insert({ ...r, slug: slugify(b.slug || b.city) }).select('id').single();
+      if (!ins.error) id = (ins.data as any).id;
+      return ins.error;
+    };
+    let err = await save(row);
+    if (err && /page_mode/.test(err.message || '')) {
+      // before STEP11 the Full/Light setting cannot be stored: save the rest, and say so
+      delete row.page_mode;
+      modeNote = 'Saved as a Full city: run AUTO_PAGES_STEP11.sql to use Light cities.';
+      err = await save(row);
     }
+    if (err) throw err;
 
     // the new or edited city: fill whatever is still empty
     let fill: any = null;
@@ -65,7 +83,7 @@ export async function POST(req: Request) {
         if (saved) fill = await fillCityProfile(db, saved);
       } catch (e: any) { fill = { filled: [], source: 'none', note: String(e?.message || e).slice(0, 140) }; }
     }
-    return NextResponse.json({ success: true, id, fill });
+    return NextResponse.json({ success: true, id, fill, modeNote });
   } catch (e: any) {
     return NextResponse.json({ error: e?.message || 'Failed' }, { status: 500 });
   }

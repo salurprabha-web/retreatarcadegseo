@@ -2,7 +2,7 @@ import { FitImage } from '@/components/fit-image';
 import type { Metadata } from "next";
 import { ShowroomHero } from "@/components/world/showroom-hero";
 import Link from "next/link";
-import { notFound } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
 import { Phone } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardFooter } from "@/components/ui/card";
@@ -55,7 +55,7 @@ async function getProduct(slug: string) {
 async function getLocation(slug: string) {
   const { data } = await supabase
     .from("locations")
-    .select("id, city, slug, state")
+    .select("*")
     .eq("slug", slug)
     .eq("is_active", true)
     .single();
@@ -184,6 +184,8 @@ export default async function ProductLocationPage({ params }: Props) {
   const seo = await getLocationSeo(service.id, location.id);
   const gen = await getProductPage(service.id, location.id, product.id);
   if (gen?.status === "draft") notFound();
+  // a Light city has no product-in-city pages: the visitor and Google go to the main product page instead
+  if ((location as any).page_mode === "light" && gen?.status !== "published") redirect(`/events/${params.product}`);
   const genLive = gen?.status === "published" ? gen : null;
   const faqs: { q: string; a: string }[] = Array.isArray(genLive?.faqs) ? (genLive!.faqs as any[]).filter((f) => f?.q && f?.a) : [];
   const siblingProducts = await getSiblingProducts(service.id, location.id, product.id);

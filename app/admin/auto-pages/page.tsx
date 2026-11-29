@@ -20,7 +20,7 @@ async function api(path: string, init?: RequestInit) {
   return json;
 }
 
-const blank = { id: '', city: '', slug: '', state: '', alias: '', areas: '', venues: '', nearby: '', local_notes: '', geo_lat: '', geo_lng: '', is_active: false };
+const blank = { id: '', city: '', slug: '', state: '', alias: '', areas: '', venues: '', nearby: '', local_notes: '', geo_lat: '', geo_lng: '', is_active: false, page_mode: 'full' };
 
 export default function AutoPagesAdmin() {
   const [cities, setCities] = useState<City[]>([]);
@@ -77,7 +77,7 @@ export default function AutoPagesAdmin() {
     setChecking(false);
   }
 
-  const formFrom = (c: any) => (c ? { ...blank, ...c, areas: (c.areas || []).join(', '), venues: (c.venues || []).join(', '), nearby: (c.nearby || []).join(', '), local_notes: c.local_notes || '', alias: c.alias || '', state: c.state || '', geo_lat: c.geo_lat ?? '', geo_lng: c.geo_lng ?? '' } : blank);
+  const formFrom = (c: any) => (c ? { ...blank, ...c, areas: (c.areas || []).join(', '), venues: (c.venues || []).join(', '), nearby: (c.nearby || []).join(', '), local_notes: c.local_notes || '', alias: c.alias || '', state: c.state || '', geo_lat: c.geo_lat ?? '', geo_lng: c.geo_lng ?? '', page_mode: c.page_mode === 'light' ? 'light' : 'full' } : blank);
   const pickCity = (id: string) => {
     setCityId(id); setPreview(null);
     setForm(formFrom(cities.find((x) => x.id === id)));
@@ -96,7 +96,28 @@ export default function AutoPagesAdmin() {
     try {
       const r = await api('/api/admin/city-profile', { method: 'POST', body: JSON.stringify(form) });
       toast.success(r.fill?.filled?.length ? `City saved. Filled automatically: ${r.fill.filled.join(', ')}. Please read it once.` : 'City saved');
+      if (r.modeNote) toast.warning(r.modeNote);
       await reloadCity(r.id || cityId || undefined);
+    } catch (e: any) { toast.error(e.message); }
+    setBusy('');
+  }
+
+  const [demand, setDemand] = useState<any>(null);
+  async function checkDemand() {
+    if ((form.city || '').trim().length < 3) { toast.error('Type the town name first.'); return; }
+    setBusy('demand'); setDemand(null);
+    try { setDemand(await api('/api/admin/city-profile', { method: 'POST', body: JSON.stringify({ action: 'demand', city: form.city, alias: form.alias }) })); } catch (e: any) { toast.error(e.message); }
+    setBusy('');
+  }
+
+  async function upgradeToFull() {
+    if (!cityId) return;
+    if (!window.confirm('Upgrade this city to Full? Step 2 will then list its product pages to write. Nothing already written changes.')) return;
+    setBusy('mode');
+    try {
+      await api('/api/admin/city-profile', { method: 'POST', body: JSON.stringify({ action: 'set_mode', id: cityId, mode: 'full' }) });
+      toast.success('Upgraded to Full. Press Preview in step 2 to see the product pages to write.');
+      await reloadCity(cityId);
     } catch (e: any) { toast.error(e.message); }
     setBusy('');
   }
@@ -213,7 +234,7 @@ export default function AutoPagesAdmin() {
         <Field label="City">
           <select className="w-full p-2.5 text-sm" value={cityId} onChange={(e) => pickCity(e.target.value)}>
             <option value="">+ Add a new city</option>
-            {cities.map((c) => <option key={c.id} value={c.id}>{c.city}{c.is_active ? '' : ' (not live yet)'}</option>)}
+            {cities.map((c) => <option key={c.id} value={c.id}>{c.city}{c.page_mode === 'light' ? ' (Light)' : ''}{c.is_active ? '' : ' (not live yet)'}</option>)}
           </select>
         </Field>
         <div className="grid gap-4 md:grid-cols-3">
@@ -221,9 +242,33 @@ export default function AutoPagesAdmin() {
           <Field label="State"><Input placeholder="Andhra Pradesh" value={form.state} onChange={set('state')} /></Field>
           <Field label="Nickname people search" hint="Optional, e.g. Vizag"><Input placeholder="Vizag" value={form.alias} onChange={set('alias')} /></Field>
         </div>
+        <div className="rounded-xl border border-gray-200 bg-gray-50 p-4">
+          <div className="flex flex-wrap items-end gap-3">
+            <Field label="Page size for this city">
+              <select className="p-2.5 text-sm" value={form.page_mode || 'full'} onChange={(e) => setForm({ ...form, page_mode: e.target.value })} disabled={!!cityId && form.page_mode === 'full' && cities.find((c) => c.id === cityId)?.page_mode !== 'light'}>
+                <option value="full">Full: city page, service pages and product pages</option>
+                <option value="light">Light: city page and service pages only</option>
+              </select>
+            </Field>
+            <Button variant="outline" onClick={checkDemand} disabled={!!busy}>{busy === 'demand' ? 'Checking...' : 'Check demand first (searches)'}</Button>
+            {cityId && cities.find((c) => c.id === cityId)?.page_mode === 'light' && (
+              <Button variant="outline" onClick={upgradeToFull} disabled={!!busy}>{busy === 'mode' ? 'Upgrading...' : 'Upgrade to Full'}</Button>
+            )}
+          </div>
+          <p className="mt-2 text-xs text-gray-500">Light suits smaller towns: fewer pages, each still unique, and product links go to the main product pages. Upgrade to Full any time; nothing written is lost. Very small towns: add them to a nearby city's &quot;Nearby towns&quot; instead (shown as &quot;Nearby towns we also cover&quot;).</p>
+          {demand && (
+            <div className="mt-3 rounded-xl border border-gray-200 bg-white p-3 text-sm">
+              <p><b>{demand.city}</b>: about <b>{demand.total}</b> searches a month for these phrases. Suggested: <b className={demand.suggestion === 'full' ? 'text-green-700' : demand.suggestion === 'light' ? 'text-blue-700' : 'text-amber-700'}>{demand.suggestion === 'full' ? 'Full' : demand.suggestion === 'light' ? 'Light' : 'Nearby town only (no page)'}</b>. {demand.why}</p>
+              <ul className="mt-2 grid gap-x-6 gap-y-0.5 text-xs text-gray-600 sm:grid-cols-2">
+                {demand.phrases.slice(0, 12).map((p: any) => <li key={p.phrase} className="flex justify-between gap-2"><span>{p.phrase}</span><span className="font-semibold">{p.volume}</span></li>)}
+              </ul>
+              <p className="mt-2 text-[11px] text-gray-400">A rough guide from Google search numbers (India). You decide.</p>
+            </div>
+          )}
+        </div>
         <Field label="Areas" hint="Separate with commas. Pick real neighbourhoods where events happen."><Input placeholder="Beach Road, Rushikonda, Madhurawada" value={form.areas} onChange={set('areas')} /></Field>
         <Field label="Typical venues" hint="Separate with commas."><Input placeholder="Beach resorts, convention halls, college campuses" value={form.venues} onChange={set('venues')} /></Field>
-        <Field label="Nearby towns" hint="Optional."><Input placeholder="Vizianagaram, Anakapalle" value={form.nearby} onChange={set('nearby')} /></Field>
+        <Field label="Nearby towns" hint="Optional. Shown on the city page as 'Nearby towns we also cover'. Put small towns here instead of giving them their own page."><Input placeholder="Vizianagaram, Anakapalle" value={form.nearby} onChange={set('nearby')} /></Field>
         <Field label="Local notes" hint="Facts only: festivals, seasons, popular event types. Never write where your stock comes from.">
           <textarea className="w-full p-2.5 text-sm" rows={3} placeholder="Peak wedding season is Nov to Feb. Many corporate offsites near Rushikonda beach." value={form.local_notes} onChange={set('local_notes')} />
         </Field>
@@ -332,6 +377,34 @@ export default function AutoPagesAdmin() {
                 <Stat n={sumToday} label="Views today" />
                 <Stat n={sumTotal} label="Views, all time" />
               </div>
+              {(() => {
+                const byCity = new Map<string, { pages: number; today: number; total: number }>();
+                published.forEach((p) => { const r = byCity.get(p.city) || { pages: 0, today: 0, total: 0 }; r.pages++; r.today += p.today || 0; r.total += p.total || 0; byCity.set(p.city, r); });
+                const rows = Array.from(byCity.entries()).sort((a, b) => b[1].total - a[1].total);
+                if (!rows.length) return null;
+                return (
+                  <div className="overflow-x-auto rounded-xl border border-gray-200">
+                    <table className="w-full min-w-[480px] text-sm">
+                      <thead className="bg-gray-50 text-xs uppercase tracking-wide text-gray-500"><tr><th className="px-3 py-2 text-left">City</th><th className="px-3 py-2 text-left">Size</th><th className="px-3 py-2 text-right">Pages</th><th className="px-3 py-2 text-right">Views today</th><th className="px-3 py-2 text-right">Views total</th></tr></thead>
+                      <tbody>
+                        {rows.map(([name, r]) => {
+                          const light = cities.find((c) => c.city === name)?.page_mode === 'light';
+                          return (
+                            <tr key={name} className="border-t border-gray-100">
+                              <td className="px-3 py-2 font-medium text-gray-900"><button className="hover:underline" onClick={() => setPubCity(pubCity === name ? '' : name)}>{name}</button></td>
+                              <td className="px-3 py-2"><span className={`rounded-full px-2 py-0.5 text-[11px] font-semibold ${light ? 'bg-blue-50 text-blue-700' : 'bg-gray-100 text-gray-600'}`}>{light ? 'Light' : 'Full'}</span></td>
+                              <td className="px-3 py-2 text-right">{r.pages}</td>
+                              <td className="px-3 py-2 text-right font-semibold">{r.today}</td>
+                              <td className="px-3 py-2 text-right">{r.total}</td>
+                            </tr>
+                          );
+                        })}
+                      </tbody>
+                    </table>
+                    <p className="px-3 py-2 text-[11px] text-gray-400">Click a city to filter the list below. A Light city with steady views is a good one to upgrade to Full in step 1.</p>
+                  </div>
+                );
+              })()}
               {!viewsReady && (
                 <div className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm text-amber-800">Page views are not switched on yet. Run AUTO_PAGES_STEP3.sql in Supabase (SQL Editor), then press Refresh list. Counting starts from that moment.</div>
               )}
