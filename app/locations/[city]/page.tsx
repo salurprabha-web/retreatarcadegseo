@@ -234,6 +234,16 @@ export default async function CityPage({ params }: { params: { city: string } })
               </li>
             ))}
           </ul>
+          {(city.nearby || []).length > 0 && (
+            <>
+              <h3 className="mb-3 text-lg font-bold text-white">Nearby towns we also cover</h3>
+              <ul className="mb-8 flex flex-wrap gap-2">
+                {(city.nearby || []).map((n) => (
+                  <li key={n} className="rounded-full border border-white/15 bg-white/5 px-3.5 py-1.5 text-sm text-white/85">{n}</li>
+                ))}
+              </ul>
+            </>
+          )}
           <h3 className="mb-3 text-lg font-bold text-white">Venues we work with</h3>
           <ul className="grid gap-2 sm:grid-cols-2">
             {city.venues.map((v) => (

@@ -96,7 +96,7 @@ export default async function ServiceLocationPage({ params }: PageProps) {
 
   const { data: service } = await supabase
     .from("services")
-    .select("id, title")
+    .select("id, title, related_event_ids")
     .eq("slug", slug)
     .single();
 
@@ -105,7 +105,7 @@ export default async function ServiceLocationPage({ params }: PageProps) {
 
   const { data: loc } = await supabase
     .from("locations")
-    .select("id, city")
+    .select("*")
     .eq("slug", location)
     .single();
 
@@ -156,12 +156,17 @@ export default async function ServiceLocationPage({ params }: PageProps) {
     .eq("location_id", loc.id)
     .eq("status", "draft");
   const hidden = new Set((hiddenRows || []).map((r: any) => r.product_id));
-  const productIds = (assigned?.map((x: any) => x.product_id) || []).filter((id: string) => !hidden.has(id));
+  const light = (loc as any).page_mode === "light";
+  // a Light city has no product-in-city pages: list the service's products and link to their main pages
+  const productIds = light
+    ? (((service as any).related_event_ids || []) as string[])
+    : (assigned?.map((x: any) => x.product_id) || []).filter((id: string) => !hidden.has(id));
 
   const { data: products } = await supabase
     .from("events")
     .select("id, title, slug, price, image_url")
-    .in("id", productIds);
+    .in("id", productIds)
+    .eq("status", "published");
 
   const breadcrumbSchema = {
     "@context": "https://schema.org",
@@ -224,6 +229,7 @@ export default async function ServiceLocationPage({ params }: PageProps) {
         locationName={loc.city}
         locationSlug={location}
         serviceSlug={slug}
+        linkToMain={light}
       />
 
       {faqs.length > 0 && (
