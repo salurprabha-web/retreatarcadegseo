@@ -13,6 +13,7 @@
  *
  * Existing rows are never overwritten.
  */
+import { hasBannedClaim, hasInventedStat } from '@/lib/claim-checks';
 import Anthropic from '@anthropic-ai/sdk';
 import { createClient, SupabaseClient } from '@supabase/supabase-js';
 import { CITIES } from '@/lib/cities';
@@ -258,8 +259,8 @@ export function checkQuality(g: Gen, ctx: { cityName: string; cityAlias?: string
     if (c && new RegExp(`\\b${c.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\b`, 'i').test(all)) problems.push(`mentions another city: ${c}`);
   }
   if (/(deliver(ed|ing)?|shipped|dispatched|brought|transported)\s+(in\s+)?from\s+(our\s+|the\s+|a\s+)?(warehouse|stock|office|branch|base|hub|another city|elsewhere)|our (warehouse|stock|office|branch|studio)|stock(ed)? in/i.test(all)) problems.push('mentions where equipment comes from');
-  if (/\b(best|number one|no\.? ?1|#1|leading|guarantee[sd]?)\b/i.test(all)) problems.push('uses a banned superlative or guarantee');
-  if (/\b\d{2,}\+?\s*(events|clients|years|customers)\b/i.test(all)) problems.push('contains an invented statistic');
+  if (hasBannedClaim(all)) problems.push('uses a banned superlative or guarantee');
+  if (hasInventedStat(all)) problems.push('contains an invented statistic');
   if (corpus.titles.has(g.meta_title.trim().toLowerCase())) problems.push('meta_title duplicates an existing title');
   const sh = shingles(g.intro);
   for (const other of corpus.intros) {
@@ -511,7 +512,7 @@ export function checkCityQuality(g: CityGen, ctx: { cityName: string; cityAlias?
     if (c && new RegExp(`\\b${c.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\b`, 'i').test(all)) p.push(`mentions another city: ${c}`);
   }
   if (/(deliver(ed|ing)?|shipped|dispatched|brought|transported)\s+(in\s+)?from\s+(our\s+|the\s+|a\s+)?(warehouse|stock|office|branch|base|hub|another city|elsewhere)|our (warehouse|stock|office|branch|studio)|stock(ed)? in/i.test(all)) p.push('mentions where equipment comes from');
-  if (/\b(best|number one|no\.? ?1|#1|leading|guarantee[sd]?)\b/i.test(all)) p.push('uses a banned superlative or guarantee');
+  if (hasBannedClaim(all)) p.push('uses a banned superlative or guarantee');
   if (corpus.titles.has(g.meta_title.trim().toLowerCase())) p.push('meta_title duplicates an existing title');
   const sh = shingles(g.intro.join(' '));
   for (const o of corpus.intros) if (similarity(sh, o) > 0.3) { p.push('intro is too similar to another page'); break; }
