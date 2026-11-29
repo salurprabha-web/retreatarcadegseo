@@ -110,12 +110,27 @@ export default function AutoPagesAdmin() {
     setBusy('');
   }
 
+  /** an existing city is switched (and saved) at once, so Preview in step 2 uses the new size straight away */
+  async function changeMode(mode: string) {
+    if (!cityId) { setForm({ ...form, page_mode: mode }); return; }
+    if (mode === 'full') { await upgradeToFull(); return; }
+    setBusy('mode');
+    try {
+      await api('/api/admin/city-profile', { method: 'POST', body: JSON.stringify({ action: 'set_mode', id: cityId, mode }) });
+      setPreview(null);
+      toast.success('Saved as Light: city page and service pages only. Press Preview in step 2.');
+      await reloadCity(cityId);
+    } catch (e: any) { toast.error(e.message); }
+    setBusy('');
+  }
+
   async function upgradeToFull() {
     if (!cityId) return;
     if (!window.confirm('Upgrade this city to Full? Step 2 will then list its product pages to write. Nothing already written changes.')) return;
     setBusy('mode');
     try {
       await api('/api/admin/city-profile', { method: 'POST', body: JSON.stringify({ action: 'set_mode', id: cityId, mode: 'full' }) });
+      setPreview(null);
       toast.success('Upgraded to Full. Press Preview in step 2 to see the product pages to write.');
       await reloadCity(cityId);
     } catch (e: any) { toast.error(e.message); }
@@ -245,7 +260,7 @@ export default function AutoPagesAdmin() {
         <div className="rounded-xl border border-gray-200 bg-gray-50 p-4">
           <div className="flex flex-wrap items-end gap-3">
             <Field label="Page size for this city">
-              <select className="p-2.5 text-sm" value={form.page_mode || 'full'} onChange={(e) => setForm({ ...form, page_mode: e.target.value })} disabled={!!cityId && form.page_mode === 'full' && cities.find((c) => c.id === cityId)?.page_mode !== 'light'}>
+              <select className="p-2.5 text-sm" value={form.page_mode || 'full'} onChange={(e) => changeMode(e.target.value)} disabled={!!busy}>
                 <option value="full">Full: city page, service pages and product pages</option>
                 <option value="light">Light: city page and service pages only</option>
               </select>

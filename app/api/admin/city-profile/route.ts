@@ -39,6 +39,11 @@ export async function POST(req: Request) {
 
     if (b.action === 'set_mode') {
       const mode = b.mode === 'light' ? 'light' : 'full';
+      if (mode === 'light') {
+        // a city that already has product pages (drafts or live) stays Full, so no page is left without a home
+        const { count } = await db.from('product_location_pages').select('id', { count: 'exact', head: true }).eq('location_id', b.id);
+        if ((count || 0) > 0) return NextResponse.json({ error: `This city already has ${count} product pages (drafts or published), so it stays Full. Light is for cities without product pages yet.` }, { status: 400 });
+      }
       const { error } = await db.from('locations').update({ page_mode: mode }).eq('id', b.id);
       if (error) return NextResponse.json({ error: /page_mode/.test(error.message) ? 'Run AUTO_PAGES_STEP11.sql in Supabase first.' : error.message }, { status: 400 });
       return NextResponse.json({ success: true, mode });
