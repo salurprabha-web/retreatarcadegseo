@@ -8,6 +8,7 @@
  *  - images are only the links the admin supplied (the model uses markers, the server writes the <img> tags)
  *  - same safety checks as the page writer (no other cities, no stock origin, no invented figures...)
  */
+import { hasBannedClaim, hasInventedStat } from '@/lib/claim-checks';
 import Anthropic from '@anthropic-ai/sdk';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { findCity } from '@/lib/city-data';
@@ -188,8 +189,8 @@ export function checkBlog(g: BlogGen, ctx: { keyword: string; cityName?: string;
     if (c && new RegExp(`\\b${c.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\b`, 'i').test(all)) p.push(`mentions another city: ${c}`);
   }
   if (/(deliver(ed|ing)?|shipped|dispatched|brought|transported)\s+(in\s+)?from\s+(our\s+|the\s+|a\s+)?(warehouse|stock|office|branch|base|hub|another city|elsewhere)|our (warehouse|stock|office|branch|studio)|stock(ed)? in/i.test(all)) p.push('mentions where equipment comes from');
-  if (/\b(best|number one|no\.? ?1|#1|leading|guarantee[sd]?)\b/i.test(all)) p.push('uses a banned superlative or guarantee');
-  if (/\b\d{2,}\+?\s*(events|clients|years|customers)\b/i.test(all)) p.push('contains an invented statistic');
+  if (hasBannedClaim(all)) p.push('uses a banned superlative or guarantee');
+  if (hasInventedStat(all)) p.push('contains an invented statistic');
   if (ctx.existingTitles.has(g.title.trim().toLowerCase())) p.push('title duplicates an existing post');
   const sh = shingles(body);
   for (const o of ctx.existingText) if (jaccard(sh, o) > 0.22) { p.push('too similar to an existing post'); break; }

@@ -4,6 +4,7 @@
  * (nothing is public), looks at your pictures, builds the SEO around the most-searched phrase, and asks you for
  * any real fact it needs and does not have. It never invents sizes, power needs, prices, capacities or clients.
  */
+import { hasBannedClaim, hasInventedStat } from '@/lib/claim-checks';
 import Anthropic from '@anthropic-ai/sdk';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { GENERATOR_MODEL } from '@/lib/page-generator';
@@ -124,7 +125,7 @@ function check(g: Gen, leadTokens: string[], price: number | null): string[] {
   if (BANNED.test(all)) p.push('banned word');
   if (/(deliver(ed|ing)?|shipped|dispatched|brought|transported)\s+(in\s+)?from\s+(our\s+|the\s+|a\s+)?(warehouse|stock|office|branch|base|hub|another city|elsewhere)|our (warehouse|stock|office|branch|studio)|stock(ed)? in/i.test(all)) p.push('mentions where equipment comes from');
   if (!price && /₹|\brs\.?\s?\d|\binr\b|\bprice from\b|\bstarting from\b/i.test(all)) p.push('mentions a price but none was given');
-  if (/\b\d{2,}\+?\s*(events|clients|years|customers)\b/i.test(all)) p.push('contains an invented statistic');
+  if (hasInventedStat(all)) p.push('contains an invented statistic');
   const lt = leadTokens.filter((w) => w.length > 2);
   if (lt.length && !lt.every((w) => g.title.toLowerCase().includes(w))) p.push('title must contain the lead phrase');
   return p;
