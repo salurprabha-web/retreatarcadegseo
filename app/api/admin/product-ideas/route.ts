@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server';
 import { adminDb, requireAdmin } from '@/lib/page-generator';
 import {
-  discoverCompetitors, enrichIdeas, findIdeas, googleIdeas, listIdeas, logStep, markIdea, readCompetitors, saveIdeaSettings, scoreIdeas, setCompetitor, startRun, topIdeas,
+  discoverCompetitors, enrichIdeas, findIdeas, googleIdeas, listIdeas, logStep, markIdea, readCompetitors, recheckAll, saveIdeaSettings, scoreIdeas, setCompetitor, startRun, topIdeas,
 } from '@/lib/product-ideas';
 
 export const runtime = 'nodejs';
@@ -51,7 +51,8 @@ export async function POST(req: Request) {
       case 'read': return NextResponse.json(await wrap('read', 'Competitor product lists', () => readCompetitors(db, { force: !!b.force, max: 3 }), (r) => `Read ${r.read} sites (${r.notes.join(', ')}).`));
       case 'google': return NextResponse.json(await wrap('google', 'Google keyword ideas', () => googleIdeas(db, runId), (r) => `${r.keywords} real searches found, ${r.used} used, ${r.saved} new ideas.`, (r) => r.saved));
       case 'find': return NextResponse.json(await wrap('find', 'Competitor names to ideas', () => findIdeas(db, { runId }), (r) => `Cleaned ${r.looked} names: ${r.saved} new ideas, ${r.merged} already known, ${r.alreadyHave} you already have.`, (r) => r.saved));
-      case 'score': return NextResponse.json(await wrap('score', 'Search demand', () => scoreIdeas(db, { runId }), (r) => `Checked demand for ${r.scored} ideas, ${r.remaining} left.`));
+      case 'score': return NextResponse.json(await wrap('score', 'Search demand', () => scoreIdeas(db, { runId }), (r) => `Checked demand for ${r.scored} ideas: ${r.strong} with real demand, ${r.weak} weak, ${r.have} you already cover. ${r.remaining} left.`));
+      case 'recheck': return NextResponse.json(await recheckAll(db));
       case 'enrich': return NextResponse.json(await wrap('enrich', 'Evidence', () => enrichIdeas(db, { runId }), (r) => `Added related searches and prices to ${r.enriched} ideas.`));
       default: return NextResponse.json({ error: 'Unknown action' }, { status: 400 });
     }
