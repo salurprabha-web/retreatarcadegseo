@@ -23,6 +23,7 @@ export default function AdminDashboard() {
     totalViews: 0,
   });
   const [site, setSite] = useState<any>(null);
+  const [topIdeas, setTopIdeas] = useState<any[]>([]);
 
   useEffect(() => {
     checkAuth();
@@ -45,6 +46,7 @@ export default function AdminDashboard() {
     // Now fetches all three and sums them together for a genuine
     // sitewide total.
     adminApi('/api/admin/site-stats').then(setSite).catch(() => {});
+    adminApi('/api/admin/product-ideas', { action: 'top', n: 3 }).then((r) => setTopIdeas(r.ideas || [])).catch(() => {});
     const [eventsData, servicesData, blogData, enquiriesData, eventsViews, servicesViews, blogViews] = await Promise.all([
       supabase.from('events').select('id', { count: 'exact', head: true }),
       supabase.from('services').select('id', { count: 'exact', head: true }),
@@ -169,7 +171,21 @@ export default function AdminDashboard() {
               : 'Counting starts as soon as people visit.'}
         </p>
 
-        {/* ── What do you want to do? ───────────────────────────────────── */}
+        {topIdeas.length > 0 && (
+          <div className="mb-8 rounded-2xl border border-gray-100 bg-white p-5">
+            <div className="mb-2 flex items-center justify-between">
+              <h3 className="text-sm font-semibold uppercase tracking-wide text-gray-700">Product ideas with real demand</h3>
+              <Link href="/admin/product-ideas" className="text-sm font-semibold text-orange-600 hover:underline">See all ideas</Link>
+            </div>
+            <ul className="space-y-1.5 text-sm text-gray-700">
+              {topIdeas.map((t: any) => (
+                <li key={t.id}><b>{t.name}</b> <span className="text-gray-500">· score {t.score}{t.volume ? `, ${Number(t.volume).toLocaleString('en-IN')} searches a month` : ''}</span></li>
+              ))}
+            </ul>
+          </div>
+        )}
+
+        {/* ── What do you want to do?───────────────────────────────────── */}
         <div className="mb-8">
           <h3 className="text-sm font-semibold text-gray-700 uppercase tracking-wide mb-3">What do you want to do?</h3>
           <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">

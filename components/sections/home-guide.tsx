@@ -123,8 +123,8 @@ export async function HomeGuide() {
           </div>
           {cities.length > 0 && (
             <div className="glass rounded-2xl p-6 sm:p-8">
-              <h2 className="mb-4 text-2xl font-bold text-white">Cities with local pages</h2>
-              <p className="mb-4 text-white/75">Each city page lists local areas, venues, services and answers to common questions.</p>
+              <h2 className="mb-4 text-2xl font-bold text-white">Cities we serve</h2>
+              <p className="mb-4 text-white/75">Pick your city to see local areas, venues, services and answers to common questions. Not on the list? We deliver across India, so just ask.</p>
               <ul className="flex flex-wrap gap-2">
                 {cities.map((c) => (
                   <li key={c.slug}>

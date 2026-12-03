@@ -112,6 +112,16 @@ export const ADMIN_HELP: Record<string, PageHelp> = {
     ],
     tips: ['A product can be in several services. Only one page per product per city is ranked, so attaching to several does not create duplicates.', 'Products you add with "Add product with AI" are attached when you tick their services, so this is only for older products.'],
   },
+  '/admin/product-ideas': {
+    title: 'Product ideas (AI)',
+    about: 'Shows products you could add, each with proof of demand: monthly Google searches across India, buying intent, trend and season, competitors that offer it, and how often your own enquiries ask for it. Nothing you already have is suggested, and anything you dismiss never comes back.',
+    steps: [
+      'Press "Find ideas". It finds competitor websites in Google (you approve them under Competitors), reads their product names, finds what people really search around your products, and checks the demand for each idea.',
+      'Read the Ideas list. The number on the left is the demand score out of 100, with a confidence label. Press Details for the monthly searches, trend, competitors, price seen and related searches.',
+      'Mark "Can supply", "Need to check" or "Cannot supply", and add notes. Press "Add with AI" to open Add product with AI with the name filled in. "Already have it" and "Not interested" remove an idea for good.',
+    ],
+    tips: ['Demand is not the same as being able to supply it: add only what you can deliver at a fair price.', 'Competitor prices are shown for information only. You always enter your own price.', 'A run stops at the budget you set and always keeps what it finished. On the 1st of each month it runs by itself, a small step each morning, and the daily report says what it found.', 'Needs DataForSEO, the AI key and AUTO_PAGES_STEP12.sql and STEP13.sql.'],
+  },
   '/admin/products-ai': {
     title: 'Add product with AI',
     about: 'Give the product name, your real facts, the price and your Cloudinary pictures. The AI writes the whole product page, builds the SEO around the most-searched phrase, then writes a page for every city. You approve before anything is public.',
