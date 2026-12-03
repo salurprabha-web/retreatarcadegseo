@@ -88,6 +88,24 @@ export default function ProductIdeasAdmin() {
     await load();
   }
 
+  /** measures the demand of every idea again with the current method (hire searches versus the plain name) */
+  async function recheck() {
+    if (!window.confirm('Measure the demand of every idea again? It costs a few cents and replaces the old numbers.')) return;
+    setBusy('recheck');
+    try {
+      const runId = (await call({ action: 'run_start' })).runId;
+      await call({ action: 'recheck' });
+      for (let i = 0; i < 10; i++) {
+        setProgress(`Re-checking demand (round ${i + 1})...`);
+        const r = await call({ action: 'score', runId });
+        if (!r.scored || r.remaining <= 0) break;
+      }
+      toast.success('Demand measured again.');
+    } catch (e: any) { toast.error(e.message); }
+    setBusy(''); setProgress('');
+    await load();
+  }
+
   async function mark(i: Idea, patch: any) {
     try { await call({ action: 'mark', id: i.id, ...patch }, 1); setData((d: any) => ({ ...d, ideas: d.ideas.map((x: Idea) => (x.id === i.id ? { ...x, ...(patch.status ? { status: patch.status } : {}), ...(patch.feasibility !== undefined ? { feasibility: patch.feasibility } : {}), ...(patch.notes !== undefined ? { notes: patch.notes } : {}) } : x)) })); } catch (e: any) { toast.error(e.message); }
   }
@@ -107,7 +125,7 @@ export default function ProductIdeasAdmin() {
     let l = ideas.filter((i) => {
       if (tab === 'ideas') return i.status === 'scored' && !cannot(i);
       if (tab === 'weak') return i.status === 'weak';
-      if (tab === 'have') return ['have', 'added'].includes(i.status);
+      if (tab === 'have') return ['have', 'added', 'merged'].includes(i.status);
       if (tab === 'dismissed') return i.status === 'dismissed';
       if (tab === 'cannot') return i.status === 'scored' && cannot(i);
       return false;
@@ -118,7 +136,7 @@ export default function ProductIdeasAdmin() {
     return l;
   }, [ideas, tab, showOff, showOther, service, conf, q, sort]);
 
-  const countOf = (t: Tab) => ideas.filter((i) => (showOff || i.fit !== 'off') && (showOther || !i.kind || i.kind === 'product') && (t === 'ideas' ? i.status === 'scored' && !cannot(i) : t === 'weak' ? i.status === 'weak' : t === 'have' ? ['have', 'added'].includes(i.status) : t === 'dismissed' ? i.status === 'dismissed' : i.status === 'scored' && cannot(i))).length;
+  const countOf = (t: Tab) => ideas.filter((i) => (showOff || i.fit !== 'off') && (showOther || !i.kind || i.kind === 'product') && (t === 'ideas' ? i.status === 'scored' && !cannot(i) : t === 'weak' ? i.status === 'weak' : t === 'have' ? ['have', 'added', 'merged'].includes(i.status) : t === 'dismissed' ? i.status === 'dismissed' : i.status === 'scored' && cannot(i))).length;
 
   function exportCsv() {
     const esc = (v: any) => '"' + String(v ?? '').replace(/"/g, '""') + '"';
@@ -162,9 +180,17 @@ export default function ProductIdeasAdmin() {
         <p className="mt-2 text-xs text-gray-400">A full run costs roughly $0.50 to $1.50 and stops when it reaches the budget. Everything done so far is always saved. {data.competitorNames?.total ? `${data.competitorNames.looked} of ${data.competitorNames.total} competitor product names looked at so far.` : ''}</p>
         {progress && <p className="mt-3 text-sm text-blue-700">{progress}</p>}
 
+        {data.counts && (
+          <div className="mt-4 rounded-xl border border-gray-200 p-3 text-sm text-gray-700">
+            <b>Your list now ({data.counts.saved} names saved):</b> {data.counts.scored} ideas with real demand · {data.counts.weak} weak demand · {data.counts.have} you already have or cover · {data.counts.hidden} hidden (services, performers or not your business){data.counts.unchecked ? ` · ${data.counts.unchecked} waiting for a demand check` : ''}.
+            {data.counts.hidden > 0 && <button className="ml-2 font-semibold text-orange-700 hover:underline" onClick={() => { setShowOther(true); setShowOff(true); }}>Show hidden ones</button>}
+            <button className="ml-3 font-semibold text-orange-700 hover:underline" onClick={recheck} disabled={!!busy}>Re-check demand for all ideas</button>
+          </div>
+        )}
+
         {lastRun && (
           <div className="mt-4 rounded-xl bg-gray-50 p-3 text-sm">
-            <p><b>Last run:</b> {fmtTime(lastRun.at)} IST ({lastRun.trigger === 'schedule' ? 'automatic' : 'started by you'}), cost about ${Number(lastRun.cost).toFixed(2)}, {lastRun.newIdeas} new ideas{lastRun.problems?.length ? `, ${lastRun.problems.length} problem${lastRun.problems.length > 1 ? 's' : ''}` : ', no problems'}.</p>
+            <p><b>Last run:</b> {fmtTime(lastRun.at)} IST ({lastRun.trigger === 'schedule' ? 'automatic' : 'started by you'}), cost about ${Number(lastRun.cost).toFixed(2)}, {lastRun.newIdeas} names added to your list{lastRun.problems?.length ? `, ${lastRun.problems.length} problem${lastRun.problems.length > 1 ? 's' : ''}` : ', no problems'}.</p>
             <ul className="mt-2 space-y-0.5 text-xs text-gray-600">
               {lastRun.steps.map((s: any, i: number) => <li key={i} className={s.ok ? '' : 'text-red-700'}>{s.ok ? '✓' : '✗'} {s.label}: {s.summary}</li>)}
             </ul>

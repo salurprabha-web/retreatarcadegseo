@@ -31,7 +31,7 @@ const log10 = (n: number) => Math.log(n) / Math.LN10;
 
 /** same product under another name: the words that differ are only filler ("claw machine" / "claw machine game"), or almost all words match.
  *  A real extra word ("magnet photo booth" / "photo booth") makes it a different product. */
-const FILLER = new Set(['game', 'machine', 'zone', 'set', 'setup', 'event', 'station', 'stall', 'activity', 'experience', 'digital', 'interactive', 'india', 'degree', 'new', 'latest', 'rent', 'hire', 'rental', 'service', 'services']);
+const FILLER = new Set(['game', 'machine', 'zone', 'set', 'setup', 'event', 'station', 'stall', 'activity', 'experience', 'digital', 'interactive', 'india', 'degree', 'new', 'latest', 'rent', 'hire', 'rental', 'service', 'services', 'ride', 'rides']);
 export function sameProduct(a: string, b: string) {
   const ta = tokens(a), tb = tokens(b);
   if (!ta.size || !tb.size) return false;
@@ -41,6 +41,15 @@ export function sameProduct(a: string, b: string) {
   if (!diff.length) return true;
   if (diff.every((x) => FILLER.has(x))) return true;
   return ta.size >= 4 && tb.size >= 4 && jacc(ta, tb) >= 0.75;
+}
+
+/** a whole category you already cover with several products ("Photo Booth" when you have many photo booths) is not a new product */
+export function coveredCategory(name: string, titles: string[]) {
+  const t = tokens(name);
+  if (t.size === 0 || t.size > 2) return 0;
+  // a name made only of filler words ("Interactive Games") is a heading, not a product
+  if (Array.from(t).every((w) => FILLER.has(w))) return 99;
+  return titles.filter((x) => { const tx = tokens(x); return Array.from(t).every((w) => tx.has(w)); }).length;
 }
 
 /* ------------------------------------------------------------ settings, run log, budget */
@@ -306,7 +315,8 @@ async function saveItems(db: SupabaseClient, items: Raw[], origin: { source: str
       merged++;
       continue;
     }
-    const dup = titles.find((t) => keyOf(t) === keyOf(it.duplicate_of || '')) || titles.find((t) => sameProduct(t, name));
+    const cat = coveredCategory(name, titles);
+    const dup = titles.find((t) => keyOf(t) === keyOf(it.duplicate_of || '')) || titles.find((t) => sameProduct(t, name)) || (cat >= 3 ? `a category you already cover with ${cat} products` : undefined);
     const row: any = {
       name, category: String(it.category || '').trim(), service_slug: slugs.has(it.service_slug) ? it.service_slug : null,
       kind: ['product', 'service', 'performer', 'other'].includes(it.kind) ? it.kind : 'product',
@@ -413,10 +423,10 @@ export async function scoreIdeas(db: SupabaseClient, opts: { runId?: string; lim
   const { products, services } = await loadCatalog(db);
   const { data: rows } = await db.from('product_ideas').select('*').eq('status', 'new').limit(opts.limit || 60);
   const list = (rows as any[]) || [];
-  if (!list.length) return { scored: 0, remaining: 0 };
+  if (!list.length) return { scored: 0, remaining: 0, strong: 0, weak: 0, have: 0 };
   await spend(db, opts.runId, COST.volumes, 'search volumes');
 
-  const variantsOf = (r: any) => Array.from(new Set([r.search_phrase, `${r.name} rental`, `${r.name} on rent`, `${r.name} hire`, `${r.name} for events`].map((x) => String(x).toLowerCase().trim()))).filter(askable);
+  const variantsOf = (r: any) => Array.from(new Set([r.search_phrase, `${r.name} rental`, `${r.name} on rent`, `${r.name} hire`, `${r.name} for events`, r.name].map((x) => String(x).toLowerCase().trim()))).filter(askable);
   const phrases = Array.from(new Set(list.flatMap(variantsOf)));
   const vols = await fetchSearchVolumes(phrases);
   const vol = new Map(vols.map((v) => [keyOf(v.keyword), v]));
@@ -427,6 +437,7 @@ export async function scoreIdeas(db: SupabaseClient, opts: { runId?: string; lim
   const median = (() => { const c = services.map((s) => s.count).sort((a, b) => a - b); return c[Math.floor(c.length / 2)] || 0; })();
 
   let scored = 0;
+  const tally: Record<string, number> = {};
   for (const r of list) {
     const variants: Record<string, number> = {};
     let best: any = null, hire = 0;
@@ -437,7 +448,9 @@ export async function scoreIdeas(db: SupabaseClient, opts: { runId?: string; lim
       if (HIRE.test(p)) hire = Math.max(hire, n);
       if (v && (!best || n > (best.volume ?? 0))) best = v;
     }
-    const volume = best?.volume ?? 0;
+    // demand = searches that mean HIRING it; if only the plain name has searches, a third of them is counted
+    const plain = Math.max(variants[keyOf(r.name)] ?? 0, 0);
+    const volume = hire > 0 ? hire : Math.round(plain * 0.3);
     const cpc = best?.cpc ?? 0;
     const competition = best?.competition ?? 0;
     const tr = trendOf(best?.monthly);
@@ -448,15 +461,15 @@ export async function scoreIdeas(db: SupabaseClient, opts: { runId?: string; lim
     const comps: string[] = r.competitors || [];
     const fromGoogle = (r.sources || []).includes('google');
     const thinService = !!r.service_slug && (thin.get(r.service_slug) ?? 99) < median;
-    const hireShare = volume ? hire / volume : 0;
+    const hireShare = plain > 0 && hire > 0 ? hire / Math.max(plain, hire) : 0;
 
     const demand = Math.min(100, 25 * log10(volume + 1));
     const score = Math.max(0, Math.min(100, Math.round(demand * 0.6 + Math.min(10, cpc * 20) + Math.min(20, comps.length * 10) + Math.min(36, mentions * 12) + (thinService ? 5 : 0) + (tr.trend === 'rising' ? 4 : 0) + (hireShare >= 0.5 ? 3 : 0) - (competition / 100) * 10)));
     const confidence = confidenceOf(volume, comps.length, mentions, fromGoogle);
 
     const why = [
-      volume ? `${volume.toLocaleString('en-IN')} searches a month in India` : 'few searches',
-      hire && volume ? `${Math.round((hire / volume) * 100)}% of them mean hiring it` : '',
+      volume ? `${volume.toLocaleString('en-IN')} searches a month in India ${hire > 0 ? 'to hire it' : '(general searches, not hire-specific)'}` : 'few searches',
+      hireShare ? `${Math.round(hireShare * 100)}% of all searches for it are about hiring` : '',
       tr.trend === 'rising' ? 'searches are rising' : tr.trend === 'falling' ? 'searches are falling' : '',
       comps.length ? `offered by ${comps.join(', ')}` : '',
       mentions ? `asked for in ${mentions} of your enquir${mentions > 1 ? 'ies' : 'y'}` : '',
@@ -464,16 +477,26 @@ export async function scoreIdeas(db: SupabaseClient, opts: { runId?: string; lim
     ].filter(Boolean).join(' · ');
 
     const strong = volume >= 30 || mentions >= 1 || comps.length >= 2;
+    const cat = coveredCategory(r.name, products.map((p) => p.title));
     const dup = products.find((p) => sameProduct(p.title, r.name));
-    const status = dup ? 'have' : strong ? 'scored' : 'weak';
+    const dupText = dup?.title || (cat >= 3 ? `a category you already cover with ${cat} products` : null);
+    const status = dupText ? 'have' : strong ? 'scored' : 'weak';
     const up = await db.from('product_ideas').update({
       volume, variants, competition: Math.round(competition), cpc, hire_volume: hire, monthly: best?.monthly || null, trend: tr.trend, peak_months: peaks,
-      enquiry_mentions: mentions, score, confidence, why, status, existing_match: dup?.title || r.existing_match || null, updated_at: new Date().toISOString(),
+      enquiry_mentions: mentions, score, confidence, why, status, existing_match: dupText || r.existing_match || null, updated_at: new Date().toISOString(),
     }).eq('id', r.id);
-    if (!up.error) scored++;
+    if (!up.error) { scored++; tally[status] = (tally[status] || 0) + 1; }
   }
   const { count } = await db.from('product_ideas').select('id', { count: 'exact', head: true }).eq('status', 'new');
-  return { scored, remaining: count || 0 };
+  return { scored, remaining: count || 0, strong: tally.scored || 0, weak: tally.weak || 0, have: tally.have || 0 };
+}
+
+/** puts every checked idea back in the queue so the demand is measured again with the current method */
+export async function recheckAll(db: SupabaseClient) {
+  const { data } = await db.from('product_ideas').select('id').in('status', ['scored', 'weak']).limit(3000);
+  const ids = ((data as any[]) || []).map((r) => r.id);
+  for (let i = 0; i < ids.length; i += 200) await db.from('product_ideas').update({ status: 'new' }).in('id', ids.slice(i, i + 200));
+  return { queued: ids.length };
 }
 
 /* ------------------------------------------------------------ 5. evidence: related searches and market price */
@@ -526,7 +549,28 @@ export async function listIdeas(db: SupabaseClient) {
       if (dup) { r.status = 'added'; r.existing_match = dup.title; upd.push(Promise.resolve(db.from('product_ideas').update({ status: 'added', existing_match: dup.title }).eq('id', r.id))); }
     }
   }
+  // a whole category you already cover, or the same idea twice: folded away so the list shows distinct products only
+  const titlesAll = products.map((p) => p.title);
+  const keptNames: string[] = [];
+  for (const r of rows.slice().sort((a, b) => (b.score || 0) - (a.score || 0))) {
+    if (!['scored', 'weak'].includes(r.status)) continue;
+    const cat = coveredCategory(r.name, titlesAll);
+    const twin = keptNames.find((k) => sameProduct(k, r.name));
+    if (cat >= 3) { r.status = 'have'; r.existing_match = `a category you already cover with ${cat} products`; }
+    else if (twin) { r.status = 'merged'; r.existing_match = `same as ${twin}`; }
+    else { keptNames.push(r.name); continue; }
+    upd.push(Promise.resolve(db.from('product_ideas').update({ status: r.status, existing_match: r.existing_match }).eq('id', r.id)));
+  }
   await Promise.all(upd);
+  const visible = (r: any) => r.fit !== 'off' && (!r.kind || r.kind === 'product');
+  const counts = {
+    saved: rows.length,
+    scored: rows.filter((r) => r.status === 'scored' && visible(r)).length,
+    weak: rows.filter((r) => r.status === 'weak' && visible(r)).length,
+    have: rows.filter((r) => ['have', 'added', 'merged'].includes(r.status)).length,
+    hidden: rows.filter((r) => ['scored', 'weak'].includes(r.status) && !visible(r)).length,
+    unchecked: rows.filter((r) => r.status === 'new').length,
+  };
   const seen = ((await getSetting(db, SEEN_KEY))?.value?.keys as string[]) || [];
   const comps = v13.error ? [] : await listCompetitors(db);
   const names = await allCompetitorNames(db).catch(() => []);
@@ -536,6 +580,7 @@ export async function listIdeas(db: SupabaseClient) {
     ready: true as const,
     step13: !v13.error,
     ideas: rows,
+    counts,
     services: services.map((s) => ({ ...s, ideaDemand: demandByService.get(s.slug) || 0, ideas: rows.filter((r) => r.status === 'scored' && r.service_slug === s.slug).length })),
     productCount: products.length,
     dataForSeo: dataForSeoConfigured(),
