@@ -52,6 +52,8 @@ export default function ProductAiAdmin() {
     try { const r = await adminApi('/api/admin/product-ai', { action: 'list' }); setLaunches(r.launches || []); } catch (e: any) { toast.error(e.message); }
   }, []);
   useEffect(() => {
+    // opened from Product ideas: the name (and category) are filled in
+    try { const sp = new URLSearchParams(window.location.search); const n = sp.get('name'); if (n) setForm((f) => ({ ...f, name: n, category: sp.get('category') || f.category })); } catch {}
     adminApi('/api/admin/product-ai', { action: 'options' }).then(setOpts).catch((e) => toast.error(e.message));
     loadList();
   }, [loadList]);

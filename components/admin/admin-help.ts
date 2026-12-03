@@ -112,6 +112,16 @@ export const ADMIN_HELP: Record<string, PageHelp> = {
     ],
     tips: ['A product can be in several services. Only one page per product per city is ranked, so attaching to several does not create duplicates.', 'Products you add with "Add product with AI" are attached when you tick their services, so this is only for older products.'],
   },
+  '/admin/product-ideas': {
+    title: 'Product ideas (AI)',
+    about: 'Shows products you could add, each with proof of demand: monthly Google searches across India, which competitors offer it, and how often your own enquiries ask for it. Nothing you already have is suggested, and anything you dismiss never comes back.',
+    steps: [
+      'Press "Find ideas". It reads competitor product lists, the AI cleans the names, and real search data scores each one. Press it again to go through more names.',
+      'Read the Ideas list. The number on the left is the demand score out of 100. Each idea shows why (searches, competitors, your enquiries) and which service it fits.',
+      'Press "Add with AI" to open Add product with AI with the name filled in. Use "Already have it" or "Not interested" to remove an idea for good.',
+    ],
+    tips: ['Demand is not the same as being able to supply it: add only what you can deliver at a fair price.', 'Prices are never suggested. You enter your own price when you add the product.', 'Needs DataForSEO and AUTO_PAGES_STEP12.sql. Services with few products are marked as thin areas and score a little higher.'],
+  },
   '/admin/products-ai': {
     title: 'Add product with AI',
     about: 'Give the product name, your real facts, the price and your Cloudinary pictures. The AI writes the whole product page, builds the SEO around the most-searched phrase, then writes a page for every city. You approve before anything is public.',
