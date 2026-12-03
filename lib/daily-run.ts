@@ -14,6 +14,7 @@ import { fillAllCityProfiles } from '@/lib/city-profile';
 import { openLaunches, runCitiesChunk } from '@/lib/launch';
 import { tokens } from '@/lib/primary-pick';
 import { runRankChecks } from '@/lib/rank-tracker';
+import { autoStep } from '@/lib/product-ideas';
 
 export type RunStep = { name: string; label: string; ok: boolean; skipped?: string; summary: string; details?: any };
 export type RunReport = {
@@ -44,6 +45,7 @@ export async function runDaily(db: SupabaseClient, trigger: 'schedule' | 'manual
   let changes: RunReport['changes'] = [];
   // Monday (India time): also add new phrase ideas
   const istDay = new Date(Date.now() + 5.5 * 3600e3).getUTCDay();
+  const istDate = new Date(Date.now() + 5.5 * 3600e3).getUTCDate();
 
   const step = async (name: string, label: string, minMs: number, fn: () => Promise<{ summary: string; details?: any }>) => {
     if (left() < minMs) { steps.push({ name, label, ok: true, skipped: 'ran out of time today, continues tomorrow', summary: 'Continues tomorrow.' }); return; }
@@ -105,6 +107,12 @@ export async function runDaily(db: SupabaseClient, trigger: 'schedule' | 'manual
       return { summary: `Checked ${r.checked} phrases: ${r.improved} improved, ${r.dropped} dropped, ${r.newlyFound} newly found, ${r.top10} in the top 10${r.wrongPage ? `, ${r.wrongPage} showing a different page than the owner` : ''}.`, details: { changes: r.changes.slice(0, 40) } };
     });
   } else steps.push({ name: 'rankings', label: 'Google rankings', ok: true, skipped: 'DataForSEO is not connected', summary: 'Skipped: DataForSEO is not connected.' });
+
+  // Monthly: new product ideas backed by real demand. One small piece each morning, so it always fits the time allowed.
+  await step('product-ideas', 'Product ideas', 10000, async () => {
+    const r = await autoStep(db, { istDate, msLeft: left });
+    return { summary: r.summary };
+  });
 
   // Products whose text is nearly the same look like duplicates to Google. They are only listed: nothing is rewritten.
   await step('repeats', 'Repeated product text', 3000, async () => {

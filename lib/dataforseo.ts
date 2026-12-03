@@ -7,7 +7,15 @@ export function dataForSeoConfigured() {
   return !!process.env.DATAFORSEO_LOGIN && !!process.env.DATAFORSEO_PASSWORD;
 }
 
-export type VolumeRow = { keyword: string; volume: number | null; competition: number | null; cpc: number | null };
+export type VolumeRow = { keyword: string; volume: number | null; competition: number | null; cpc: number | null; /** the last 12 months, oldest first */ monthly?: number[]; /** calendar month (1-12) of each value in monthly */ months?: number[] };
+
+/** Google Ads returns {year, month, search_volume} rows: turn them into 12 numbers, oldest first */
+function monthlyOf(r: any): { monthly: number[]; months: number[] } | undefined {
+  const m = Array.isArray(r?.monthly_searches) ? r.monthly_searches : null;
+  if (!m || !m.length) return undefined;
+  const sorted = m.slice().sort((a: any, b: any) => a.year * 12 + a.month - (b.year * 12 + b.month)).slice(-12);
+  return { monthly: sorted.map((x: any) => Number(x.search_volume) || 0), months: sorted.map((x: any) => Number(x.month) || 0) };
+}
 
 /** Google Ads only accepts real search-sized phrases: up to 80 characters, 10 words, no symbols. Anything else is never sent. */
 export function askable(k: string) {
@@ -41,6 +49,7 @@ export async function fetchSearchVolumes(keywords: string[]): Promise<VolumeRow[
       volume: typeof r.search_volume === 'number' ? r.search_volume : null,
       competition: typeof r.competition_index === 'number' ? r.competition_index : null,
       cpc: typeof r.cpc === 'number' ? r.cpc : null,
+      ...(monthlyOf(r) || {}),
     }));
   }
 
@@ -125,4 +134,52 @@ export async function fetchRank(keyword: string): Promise<{ position: number | n
   const items: any[] = task.result?.[0]?.items || [];
   const hit = items.find((i) => i.type === 'organic' && /(^|\.)retreatarcade\.in$/i.test(String(i.domain || '')));
   return hit ? { position: Number(hit.rank_group) || null, url: String(hit.url || '') || null } : { position: null, url: null };
+}
+
+/**
+ * Google Ads keyword ideas: what people search AROUND the given seed phrases, each with its monthly searches (India).
+ * One request for up to 20 seeds. This is the best way to find products nobody lists yet.
+ */
+export async function fetchKeywordIdeas(seeds: string[], limit = 700): Promise<VolumeRow[]> {
+  if (!dataForSeoConfigured()) throw new Error('DATAFORSEO_NOT_SET');
+  const auth = Buffer.from(`${process.env.DATAFORSEO_LOGIN}:${process.env.DATAFORSEO_PASSWORD}`).toString('base64');
+  const good = seeds.filter(askable).slice(0, 20);
+  if (!good.length) return [];
+  const res = await fetch('https://api.dataforseo.com/v3/keywords_data/google_ads/keywords_for_keywords/live', {
+    method: 'POST',
+    headers: { Authorization: `Basic ${auth}`, 'Content-Type': 'application/json' },
+    body: JSON.stringify([{ location_code: 2356, language_code: 'en', keywords: good, sort_by: 'search_volume', limit }]),
+    signal: AbortSignal.timeout(40000),
+  });
+  if (!res.ok) throw new Error(`DataForSEO answered ${res.status}. Check the login, password and balance.`);
+  const json: any = await res.json();
+  const task = json?.tasks?.[0];
+  if (!task || (task.status_code && task.status_code >= 40000)) throw new Error(task?.status_message || 'DataForSEO returned an error');
+  return (task.result || []).map((r: any) => ({
+    keyword: String(r.keyword || ''),
+    volume: typeof r.search_volume === 'number' ? r.search_volume : null,
+    competition: typeof r.competition_index === 'number' ? r.competition_index : null,
+    cpc: typeof r.cpc === 'number' ? r.cpc : null,
+    monthly: monthlyOf(r),
+  }));
+}
+
+export type SerpDomain = { domain: string; url: string; title: string };
+
+/** The websites on page one of Google India for a phrase (our own site and nothing else is left out here). One live request. */
+export async function fetchSerpDomains(keyword: string): Promise<SerpDomain[]> {
+  if (!dataForSeoConfigured()) throw new Error('DATAFORSEO_NOT_SET');
+  const auth = Buffer.from(`${process.env.DATAFORSEO_LOGIN}:${process.env.DATAFORSEO_PASSWORD}`).toString('base64');
+  const res = await fetch('https://api.dataforseo.com/v3/serp/google/organic/live/regular', {
+    method: 'POST',
+    headers: { Authorization: `Basic ${auth}`, 'Content-Type': 'application/json' },
+    body: JSON.stringify([{ keyword, location_code: 2356, language_code: 'en', depth: 10 }]),
+    signal: AbortSignal.timeout(15000),
+  });
+  if (!res.ok) throw new Error(`DataForSEO answered ${res.status}`);
+  const json: any = await res.json();
+  const task = json?.tasks?.[0];
+  if (!task || (task.status_code && task.status_code >= 40000)) throw new Error(task?.status_message || 'DataForSEO returned an error');
+  const items: any[] = task.result?.[0]?.items || [];
+  return items.filter((i) => i.type === 'organic' && i.domain).map((i) => ({ domain: String(i.domain).toLowerCase().replace(/^www\./, ''), url: String(i.url || ''), title: String(i.title || '') }));
 }
