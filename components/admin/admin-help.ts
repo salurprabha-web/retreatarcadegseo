@@ -118,7 +118,7 @@ export const ADMIN_HELP: Record<string, PageHelp> = {
     steps: [
       'Press "Find ideas". It finds competitor websites in Google (you approve them under Competitors), reads their product names, finds what people really search around your products, and checks the demand for each idea.',
       'Read the Ideas list. The number on the left is the demand score out of 100, with a confidence label. Press Details for the monthly searches, trend, competitors, price seen and related searches.',
-      'Mark "Can supply", "Need to check" or "Can't supply", and add notes. Press "Add with AI" to open Add product with AI with the name filled in. "Already have it" and "Not interested" remove an idea for good.',
+      'Mark "Can supply", "Need to check" or "Cannot supply", and add notes. Press "Add with AI" to open Add product with AI with the name filled in. "Already have it" and "Not interested" remove an idea for good.',
     ],
     tips: ['Demand is not the same as being able to supply it: add only what you can deliver at a fair price.', 'Competitor prices are shown for information only. You always enter your own price.', 'A run stops at the budget you set and always keeps what it finished. On the 1st of each month it runs by itself, a small step each morning, and the daily report says what it found.', 'Needs DataForSEO, the AI key and AUTO_PAGES_STEP12.sql and STEP13.sql.'],
   },
